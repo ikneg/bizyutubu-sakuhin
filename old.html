@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>formant</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/addons/p5.sound.min.js"></script>
+</head>
+
+<body>
+<p>クリックで再生</p>
+
+<script>
+let sound;
+let fft;
+
+function preload() {
+  sound = loadSound("vocal.wav");
+}
+
+function setup() {
+  createCanvas(600, 600);
+  fft = new p5.FFT(0.8, 1024);
+}
+
+function mousePressed() {
+  userStartAudio(); // 必須（自動再生対策）
+  if (!sound.isPlaying()) sound.loop();
+}
+
+function draw() {
+  background(0);
+
+  // ===== FFT =====
+  let spectrum = fft.analyze(); 
+  // 周波数ごとの強さ配列（0〜255） :contentReference[oaicite:0]{index=0}
+
+  // ===== スペクトル描画 =====
+  stroke(255);
+  noFill();
+  beginShape();
+  for (let i = 0; i < spectrum.length; i++) {
+    let x = map(i, 0, spectrum.length, 0, width);
+    let y = map(spectrum[i], 0, 255, height, 0);
+    vertex(x, y);
+  }
+  endShape();
+
+  // ===== ピーク検出 =====
+  let peaks = [];
+
+  for (let i = 1; i < spectrum.length - 1; i++) {
+    if (
+      spectrum[i] > spectrum[i - 1] &&
+      spectrum[i] > spectrum[i + 1] &&
+      spectrum[i] > 140 // ←調整ポイント
+    ) {
+      peaks.push(i);
+    }
+  }
+
+  // ===== index → Hz =====
+  let sampleRate = 44100;
+  let fftSize = spectrum.length * 2; // 正しい変換
+
+  let freqs = peaks.map(i => i * sampleRate / fftSize);
+
+  // ===== フォルマント =====
+  let F1 = freqs.find(f => f > 200 && f < 1000);
+  let F2 = freqs.find(f => f > 0 && f < 3000);
+
+  // ===== F1/F2 点 =====
+  if (F1 && F2) {
+    let x = map(F2, 0, 3000, 0, width);
+    let y = map(F1, 0, 1000, height, 0);
+    console.log(x)
+
+    fill(255);
+    noStroke();
+    ellipse(x, y, 10);
+  }
+
+  // ===== テキスト =====
+  fill(255);
+  textSize(14);
+  text("F1: " + Math.round(F1 || 0) + " Hz", 10, 20);
+  text("F2: " + Math.round(F2 || 0) + " Hz", 10, 40);
+}
+</script>
+
+</body>
+</html>
